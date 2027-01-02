@@ -419,7 +419,7 @@ function renderHome(c){
  c.innerHTML=`<div class="crumbs">Начало</div><div class="pagehead"><h2>Добре дошли</h2><span class="count">${ALLF} файла · ${years[years.length-1]}–${years[0]}</span></div>
  <p>Тук на едно място са събрани задачите и решенията от общинските, областните и националните кръгове на олимпиадите по <b>астрономия, физика, химия и биология</b>, публикувани на сайта „Природни науки“. Щракнете върху файл и той се отваря направо тук; бутонът „Отвори оригинала“ води до файла на prirodninauki.bg. Изберете предмет, а след това кръг и клас.</p>
  <div class="note">🧠 <b>Ново: Тренировка.</b> Изберете тема, решете задача и сайтът ще ви я покаже отново точно когато трябва да я преговорите. <a href="#train" onclick="event.preventDefault();go('train')">Започнете тренировка →</a></div>
- <div class="note">📝 <b>Ново: Тестове по биология.</b> Над 290 въпроса в стила на олимпиадата – анатомия, зоология, ботаника, клетка, микробиология, генетика и екология – с верни отговори и обяснения. <a href="#quiz" onclick="event.preventDefault();go('quiz')">Решете тест →</a></div>
+ <div class="note">📝 <b>Ново: Тестове по биология, химия и физика.</b> Над 800 въпроса в стила на олимпиадите – с верни отговори и обяснения. <a href="#quiz" onclick="event.preventDefault();go('quiz')">Решете тест →</a></div>
  <div class="bigsearch"><input id="hq" type="search" placeholder="🔎 Търсете в задачите – напр. „генетика“, „оптика“, „равновесие“…"></div>
  ${upcoming().length?`<h3 style="font-family:'PT Serif',serif;margin:10px 0 6px">Следващите кръгове</h3><div class="countdown">${countdownHTML(3)}</div><p style="margin-top:-8px"><a href="#calendar" onclick="event.preventDefault();go('calendar')">Целият календар →</a></p>`:""}
  <div class="home-grid" id="tiles"></div>
