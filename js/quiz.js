@@ -1,5 +1,5 @@
 /* ===== Раздел „Тестове“ =====
- * Задачи по биология в стила на олимпиадите (раздели А, Б и В), написани за този сайт.
+ * Задачи по биология, химия и физика в стила на олимпиадите (раздели А, Б и В), написани за този сайт.
  * Данните са в data/quiz.json (генерира се от scripts/build_quiz.js).
  * Ползва chipRow, esc, flash, go и st от основния скрипт.
  * Резултатите се пазят само в localStorage на браузъра.
@@ -12,7 +12,7 @@ const QZ_LEVELS = { 1: "7–8 клас", 2: "9–10 клас", 3: "11–12 кл�
 
 let QZ = null, QZ_LOAD = null, QP = {}, QRUN = null;
 try { QP = JSON.parse(localStorage.getItem(QZ_KEY) || "{}") || {}; } catch (e) { QP = {}; }
-let QF = { c: "all", l: "all", t: "all", n: 20, m: "practice" };
+let QF = { s: "all", c: "all", l: "all", t: "all", n: 20, m: "practice" };
 try { Object.assign(QF, JSON.parse(localStorage.getItem(QZ_PREF) || "{}")); } catch (e) {}
 
 function qzSave() {
@@ -30,9 +30,11 @@ function qzLoad() {
   return QZ_LOAD;
 }
 
+const qzSubj = x => x.s || "bio";
 const qzPool = (f = QF) => QZ.q.filter(x =>
-  (f.c === "all" || x.c === f.c) && (f.l === "all" || x.l === +f.l) && (f.t === "all" || x.t === f.t));
-const qzWrong = () => QZ.q.filter(x => QP[x.id] && QP[x.id].s < 1);
+  (f.s === "all" || qzSubj(x) === f.s) && (f.c === "all" || x.c === f.c) && (f.l === "all" || x.l === +f.l) && (f.t === "all" || x.t === f.t));
+const qzWrong = () => QZ.q.filter(x => QP[x.id] && QP[x.id].s < 1 && (QF.s === "all" || qzSubj(x) === QF.s));
+const qzCats = () => Object.entries(QZ.cats).filter(([k]) => QF.s === "all" || (QZ.catSubj && QZ.catSubj[k]) === QF.s || (!QZ.catSubj && QF.s === "bio"));
 function qzShuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 /* оценка: А и Б – 1 или 0; В – дял на правилно отбелязаните твърдения */
@@ -47,7 +49,7 @@ const qzAnswered = (q, a) => q.t === "v" ? Array.isArray(a) && q.ok.every((_, i)
 function renderQuiz(c) {
   QRUN = null;
   c.innerHTML = `<div class="crumbs">Начало › Тестове</div>
-  <div class="pagehead"><h2>📝 Тестове по биология</h2><span class="count" id="qzcount"></span></div>
+  <div class="pagehead"><h2>📝 Тестове</h2><span class="count" id="qzcount"></span></div>
   <div id="qzbody"><div class="empty">Зарежда се…</div></div>`;
   qzLoad().then(() => { if (st.s === "quiz" && !QRUN) qzSetup(c); });
 }
@@ -55,10 +57,13 @@ function renderQuiz(c) {
 function qzSetup(c) {
   const body = c.querySelector("#qzbody");
   if (!QZ.q.length) { body.innerHTML = '<div class="empty">Въпросите не можаха да се заредят. Опитайте да презаредите страницата.</div>'; return; }
+  if (QF.s !== "all" && !(QZ.subjects || { bio: 1 })[QF.s]) QF.s = "all";
+  if (QF.c !== "all" && !qzCats().some(([k]) => k === QF.c)) QF.c = "all";
   const pool = qzPool(), wrong = qzWrong();
   c.querySelector("#qzcount").textContent = `${QZ.q.length} въпроса в ${Object.keys(QZ.cats).length} теми`;
   body.innerHTML = `
-  <p>Въпроси в стила на олимпиадата по биология и здравно образование: <b>раздел А</b> (един верен отговор от пет), <b>раздел Б</b> (комбинации от верни твърдения) и <b>раздел В</b> (вярно или грешно). Въпросите са съставени специално за сайта – не са от официалните тестове. След всеки отговор има обяснение.</p>
+  <p>Въпроси по <b>биология, химия и физика</b> в стила на олимпиадите: <b>раздел А</b> (един верен отговор от пет), <b>раздел Б</b> (комбинации от верни твърдения) и <b>раздел В</b> (вярно или грешно). Въпросите са съставени специално за сайта – не са от официалните тестове. След всеки отговор има обяснение.</p>
+  <div class="filters" id="qzS"><span class="lbl">Предмет</span></div>
   <div class="filters" id="qzC"><span class="lbl">Тема</span></div>
   <div class="filters" id="qzL"><span class="lbl">Ниво</span></div>
   <div class="filters" id="qzT"><span class="lbl">Раздел</span></div>
@@ -74,8 +79,11 @@ function qzSetup(c) {
   <p class="legend" style="margin-top:14px">Резултатите се пазят само в този браузър. <a href="#" id="qzreset">Изтрий напредъка</a></p>`;
 
   const set = (k, v) => { QF[k] = v; qzSave(); qzSetup(c); };
-  const n = k => QZ.q.filter(x => k === "all" || x.c === k).length;
-  chipRow(body.querySelector("#qzC"), [["all", `Всички (${QZ.q.length})`], ...Object.entries(QZ.cats).map(([k, v]) => [k, `${v} (${n(k)})`])], QF.c, v => set("c", v));
+  const subjects = QZ.subjects || { bio: "Биология" };
+  const ns = k => QZ.q.filter(x => k === "all" || qzSubj(x) === k).length;
+  const n = k => QZ.q.filter(x => x.c === k).length;
+  chipRow(body.querySelector("#qzS"), [["all", `Всички (${QZ.q.length})`], ...Object.entries(subjects).map(([k, v]) => [k, `${v} (${ns(k)})`])], QF.s, v => set("s", v));
+  chipRow(body.querySelector("#qzC"), [["all", `Всички (${qzPool({ ...QF, c: "all", l: "all", t: "all" }).length})`], ...qzCats().map(([k, v]) => [k, `${v} (${n(k)})`])], QF.c, v => set("c", v));
   chipRow(body.querySelector("#qzL"), [["all", "Всички"], ...Object.entries(QZ_LEVELS)], String(QF.l), v => set("l", v === "all" ? v : +v));
   chipRow(body.querySelector("#qzT"), [["all", "Всички"], ...Object.entries(QZ_TYPES)], QF.t, v => set("t", v));
   chipRow(body.querySelector("#qzN"), [[10, "10"], [20, "20"], [40, "40"], [0, "Всички"]], QF.n, v => set("n", v));
@@ -91,7 +99,7 @@ function qzSetup(c) {
   wr.onclick = () => wrong.length && qzStart(c, qzShuffle(wrong).slice(0, QF.n || wrong.length), QF.m);
   if (!wrong.length) wr.style.opacity = .5;
 
-  body.querySelector("#qzstats").innerHTML = Object.entries(QZ.cats).map(([k, name]) => {
+  body.querySelector("#qzstats").innerHTML = qzCats().map(([k, name]) => {
     const all = QZ.q.filter(x => x.c === k), ok = all.filter(x => QP[x.id] && QP[x.id].s >= 1).length;
     return `<div class="trst" data-cat="${k}" title="Избери темата"><span>${esc(name)}</span><span>${ok}/${all.length}</span><div class="pbar"><i style="width:${Math.round(100 * ok / all.length)}%"></i></div></div>`;
   }).join("");
@@ -145,7 +153,7 @@ function qzQuestion(c) {
   const body = c.querySelector("#qzbody");
   const needCheck = q.t === "v" && practice && !reveal;
   body.innerHTML = `
-    <div class="qzbar"><span>Въпрос <b>${R.i + 1}</b> от ${R.qs.length}</span><span class="qzmeta">${esc(QZ.cats[q.c])} · ${QZ_LEVELS[q.l]} · раздел ${q.t === "a" ? "А" : q.t === "b" ? "Б" : "В"}</span></div>
+    <div class="qzbar"><span>Въпрос <b>${R.i + 1}</b> от ${R.qs.length}</span><span class="qzmeta">${esc(((QZ.subjects || {})[qzSubj(q)] || "") + (QZ.subjects ? " · " : ""))}${esc(QZ.cats[q.c])} · ${QZ_LEVELS[q.l]} · раздел ${q.t === "a" ? "А" : q.t === "b" ? "Б" : "В"}</span></div>
     <div class="pbar" style="--c:var(--nav);margin:0 0 12px"><i style="width:${Math.round(100 * R.i / R.qs.length)}%"></i></div>
     <div class="qzq">${esc(q.q)}</div>
     <div class="qzans">${qzBody(q, a, reveal)}</div>

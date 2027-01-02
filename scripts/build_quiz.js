@@ -15,15 +15,42 @@
  */
 const fs = require("fs"), path = require("path");
 
-const CATS = {
-  human: "Анатомия и физиология на човека",
-  zoo: "Зоология",
-  plant: "Ботаника",
-  cell: "Клетка и обмяна на веществата",
-  micro: "Бактерии, вируси, гъби и протисти",
-  gen: "Генетика и еволюция",
-  eco: "Екология и здраве"
+// предмет → { име, теми: { ключ_на_файла: име } }. Файлът е scripts/quiz_src/<предмет>/<ключ>.js
+// Ключовете на темите са уникални за всички предмети (те са част от номера на въпроса).
+const SUBJECTS = {
+  bio: { name: "Биология", cats: {
+    human: "Анатомия и физиология на човека",
+    zoo: "Зоология",
+    plant: "Ботаника",
+    cell: "Клетка и обмяна на веществата",
+    micro: "Бактерии, вируси, гъби и протисти",
+    gen: "Генетика и еволюция",
+    eco: "Екология и здраве"
+  } },
+  him: { name: "Химия", cats: {
+    atom: "Строеж на атома и периодична система",
+    bond: "Химична връзка и строеж на веществата",
+    stoich: "Количество вещество и изчисления",
+    solut: "Разтвори, киселини, основи и pH",
+    redox: "Окислително-редукционни процеси и електрохимия",
+    inorg: "Неорганична химия – метали и неметали",
+    org: "Органична химия",
+    rate: "Скорост, равновесие и топлинни ефекти"
+  } },
+  fiz: { name: "Физика", cats: {
+    kin: "Кинематика",
+    dyn: "Сили и закони на Нютон",
+    en: "Работа, енергия и импулс",
+    fluid: "Налягане и течности",
+    heat: "Топлина и молекулна физика",
+    elec: "Електричество",
+    magn: "Магнетизъм и електромагнитна индукция",
+    wave: "Трептения, вълни и оптика",
+    modern: "Атомна и ядрена физика"
+  } }
 };
+const CATS = {}, CAT_SUBJ = {};
+for (const [sk, sv] of Object.entries(SUBJECTS)) for (const [ck, cn] of Object.entries(sv.cats)) { CATS[ck] = cn; CAT_SUBJ[ck] = sk; }
 const LET = ["А", "Б", "В", "Г", "Д"];
 
 function rng(seed) { // mulberry32 върху хеш на низ
@@ -39,8 +66,8 @@ const out = [], errors = [];
 const dir = path.join(__dirname, "quiz_src");
 const order = Object.keys(CATS);
 for (const cat of order) {
-  const f = path.join(dir, cat + ".js");
-  if (!fs.existsSync(f)) { errors.push("липсва " + f); continue; }
+  const f = path.join(dir, CAT_SUBJ[cat], cat + ".js");
+  if (!fs.existsSync(f)) { console.warn("(пропусната тема – няма файл: " + f + ")"); continue; }
   let n = 0;
   const mk = (type, args) => {
     const id = `${cat}-${String(++n).padStart(3, "0")}`;
@@ -57,7 +84,7 @@ for (const cat of order) {
       const opts = [good, w1, w2, w3, w4];
       if (opts.some(x => typeof x !== "string" || !x) || new Set(opts).size !== 5) errors.push(`${id}: варианти (трябва 5 различни)`);
       const idx = shuffle([0, 1, 2, 3, 4], r);
-      out.push({ id, c: cat, l, t: "a", q, o: idx.map(i => opts[i]), a: idx.indexOf(0), e });
+      out.push({ id, s: CAT_SUBJ[cat], c: cat, l, t: "a", q, o: idx.map(i => opts[i]), a: idx.indexOf(0), e });
     } else if (type === "b") {
       const [l, q, st, ok, e] = args;
       const good = ok.slice().sort((x, y) => x - y);
@@ -74,10 +101,10 @@ for (const cat of order) {
       for (const c of cands) { if (c.length >= 2 && !seen.has(key(c))) { seen.add(key(c)); wrong.push(c); } if (wrong.length === 4) break; }
       if (wrong.length < 4) errors.push(`${id}: не станаха 4 грешни комбинации`);
       const all = shuffle([good, ...wrong], r);
-      out.push({ id, c: cat, l, t: "b", q, st, o: all.map(combo), a: all.findIndex(s => key(s) === key(good)), e });
+      out.push({ id, s: CAT_SUBJ[cat], c: cat, l, t: "b", q, st, o: all.map(combo), a: all.findIndex(s => key(s) === key(good)), e });
     } else {
       const [l, q, rows, e] = args;
-      out.push({ id, c: cat, l, t: "v", q, st: rows.map(x => x[0]), ok: rows.map(x => !!x[1]), e });
+      out.push({ id, s: CAT_SUBJ[cat], c: cat, l, t: "v", q, st: rows.map(x => x[0]), ok: rows.map(x => !!x[1]), e });
     }
   }
 }
@@ -89,7 +116,7 @@ for (const x of out) {
   if (!x.e) errors.push(x.id + ": няма обяснение");
 }
 if (errors.length) { console.error(errors.join("\n")); process.exit(1); }
-fs.writeFileSync(path.join(__dirname, "..", "data", "quiz.json"), JSON.stringify({ cats: CATS, q: out }));
+fs.writeFileSync(path.join(__dirname, "..", "data", "quiz.json"), JSON.stringify({ subjects: Object.fromEntries(Object.entries(SUBJECTS).map(([k, v]) => [k, v.name])), cats: CATS, catSubj: CAT_SUBJ, q: out }));
 const by = {}; out.forEach(x => { by[x.c] = by[x.c] || { a: 0, b: 0, v: 0 }; by[x.c][x.t]++; });
 console.log("Общо въпроси:", out.length);
-for (const c of order) console.log(" ", c.padEnd(6), CATS[c].padEnd(38), JSON.stringify(by[c]));
+for (const c of order) console.log(" ", c.padEnd(6), CATS[c].padEnd(38), JSON.stringify(by[c] || {}));
